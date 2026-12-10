@@ -66,6 +66,10 @@ li.done .t{text-decoration:line-through;color:var(--mute)}
 .ok{display:inline-block;background:var(--pri2);color:var(--pri);border-radius:20px;padding:3px 10px;font-size:13px;font-weight:700}
 .banner{border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;background:var(--pri2)}
 .banner.warn{background:var(--warn2)}.banner.bad{background:var(--bad2);font-weight:650}
+button.mic{padding:10px 12px;font-size:18px;flex:none}
+button.mic.rec{background:var(--bad);color:#fff;animation:lat 1s infinite}
+@keyframes lat{50%{opacity:.55}}
+.dictar{width:100%;margin-bottom:8px}
 details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:10px}
 .empty{color:var(--mute);font-size:14px;padding:6px 0}
 .meta{font-size:12px;color:var(--mute)}
@@ -96,7 +100,7 @@ nav button.on{color:var(--pri)}
   <div class="card">
     <h3>Nueva salida</h3>
     <label for="sNombre">¿A dónde vas?</label>
-    <input id="sNombre" placeholder="Ej. entrega con cliente, banco, doctor…" style="margin-bottom:10px">
+    <div class="row" style="margin-bottom:10px"><input class="grow" id="sNombre" placeholder="Ej. entrega con cliente, banco, doctor…"><button class="mic" data-mic aria-label="Dictar">🎤</button></div>
     <div class="grid2">
       <div><label for="sFecha">Día</label><input type="date" id="sFecha"></div>
       <div><label for="sLlegada">Tengo que llegar a las</label><input type="time" id="sLlegada"></div>
@@ -122,7 +126,7 @@ nav button.on{color:var(--pri)}
   <div id="lists"></div>
   <div class="card">
     <h3>Nueva lista</h3>
-    <div class="row"><input class="grow" id="nuevaLista" placeholder="Ej. Ir al gimnasio, viaje, tianguis…"><button class="pri" id="addLista">Crear</button></div>
+    <div class="row"><input class="grow" id="nuevaLista" placeholder="Ej. Ir al gimnasio, viaje, tianguis…"><button class="mic" data-mic aria-label="Dictar">🎤</button><button class="pri" id="addLista">Crear</button></div>
   </div>
 </section>
 
@@ -147,7 +151,7 @@ nav button.on{color:var(--pri)}
   <div class="card">
     <h3>🅿️ Estacionamiento</h3>
     <p class="hint" style="margin:0 0 10px">¿Te dieron ganas de abrir otra ventana o empezar otra cosa? Anótala aquí y regresa a lo tuyo. No se te va a olvidar.</p>
-    <div class="row"><input class="grow" id="nuevoDespues" placeholder="Ej. contestar a Laura, buscar filamento PETG…"><button class="pri" id="addDespues">+</button></div>
+    <div class="row"><input class="grow" id="nuevoDespues" placeholder="Ej. contestar a Laura, buscar filamento PETG…"><button class="mic" data-mic data-enviar="#addDespues" aria-label="Dictar">🎤</button><button class="pri" id="addDespues">+</button></div>
     <ul class="items" id="despues"></ul>
   </div>
   <div class="card">
@@ -169,7 +173,8 @@ nav button.on{color:var(--pri)}
   <div class="card" id="rutCard"></div>
   <div class="card">
     <h3>🔎 ¿Dónde lo dejé?</h3>
-    <p class="hint" style="margin:0 0 10px">Cuando guardes algo importante, anótalo en 5 segundos.</p>
+    <p class="hint" style="margin:0 0 10px">Cuando guardes algo importante, díctalo: <i>“las llaves en la mesa de la entrada”</i>.</p>
+    <button class="pri dictar" id="lDictar" data-lugar>🎤 Dictar dónde lo dejé</button>
     <div class="grid2" style="margin-bottom:8px">
       <input id="lCosa" placeholder="¿Qué guardaste?">
       <input id="lDonde" placeholder="¿Dónde?">
@@ -334,7 +339,7 @@ function renderListas(){
     <div class="row" style="margin-bottom:6px"><h3 class="grow" style="margin:0">${esc(l.nombre)}</h3>${listo?'<span class="ok">¡Lista! 🎉</span>':`<span class="meta">${ok}/${n}</span>`}</div>
     <div class="prog"><i style="width:${n?ok/n*100:0}%"></i></div>
     <ul class="items">${l.items.map((it,i)=>`<li class="${it.ok?'done':''}"><input type="checkbox" data-chk="${i}" ${it.ok?'checked':''} aria-label="${esc(it.t)}"><span class="t" data-chk="${i}">${esc(it.t)}</span><button class="ghost" data-rm="${i}" aria-label="Quitar">✕</button></li>`).join('')||'<li class="empty">Sin cosas todavía</li>'}</ul>
-    <div class="row" style="margin-top:8px"><input class="grow" data-new placeholder="Agregar cosa…"><button data-add>+</button></div>
+    <div class="row" style="margin-top:8px"><input class="grow" data-new placeholder="Agregar cosa…"><button class="mic" data-mic data-enviar="add" aria-label="Dictar">🎤</button><button data-add>+</button></div>
     <div class="btns"><button class="sm" data-reset>↺ Desmarcar todo</button><button class="sm ghost" data-borrar>Borrar lista</button></div></div>`}).join('');
 }
 $('#lists').addEventListener('click',e=>{const card=e.target.closest('[data-l]');if(!card)return;const l=S.listas.find(x=>x.id===card.dataset.l);if(!l)return;const t=e.target;
@@ -354,7 +359,7 @@ $('#nuevaLista').onkeydown=e=>{if(e.key==='Enter')$('#addLista').click()};
 function renderAhora(){const c=$('#ahoraCard');
   if(S.ahora){c.innerHTML=`<div class="meta">AHORA ESTOY HACIENDO</div><div class="ahora">${esc(S.ahora)}</div>
     <div class="btns"><button class="pri" id="terminar">✓ Terminé</button><button id="pausarTarea">Mandar al estacionamiento</button></div>`}
-  else{c.innerHTML=`<h3>¿Qué vas a hacer AHORA?</h3><div class="row"><input class="grow" id="nuevoAhora" placeholder="Sólo una cosa"><button class="pri" id="empezar">Empezar</button></div>
+  else{c.innerHTML=`<h3>¿Qué vas a hacer AHORA?</h3><div class="row"><input class="grow" id="nuevoAhora" placeholder="Sólo una cosa"><button class="mic" data-mic data-enviar="#empezar" aria-label="Dictar">🎤</button><button class="pri" id="empezar">Empezar</button></div>
     ${S.despues.length?'<p class="hint">O elige una del estacionamiento con “→ Ahora”.</p>':''}`}
 }
 $('#ahoraCard').addEventListener('click',e=>{const id=e.target.id;
@@ -448,6 +453,29 @@ $('#addLugar').onclick=()=>{const c=$('#lCosa').value.trim(),d=$('#lDonde').valu
 $('#lDonde').onkeydown=e=>{if(e.key==='Enter')$('#addLugar').click()};
 $('#lBuscar').oninput=renderLugares;
 $('#lugares').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.lx){S.lugares=S.lugares.filter(x=>x.id!==b.dataset.lx);save();renderLugares()}};
+
+/* ================= DICTADO POR VOZ ================= */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+function escuchar(btn,alTerminar){
+  if(rec){try{rec.stop()}catch(e){}return}
+  if(!SR){toast('Tu navegador no deja dictar aquí. Toca el campo y usa el micrófono 🎤 del teclado.',6000);return}
+  let texto='';const r=new SR();rec=r;r.lang='es-MX';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  const orig=btn.textContent;btn.classList.add('rec');if(btn.id==='lDictar')btn.textContent='🔴 Te escucho…';
+  r.onresult=e=>{texto='';for(const x of e.results)texto+=x[0].transcript;alTerminar(texto,false)};
+  r.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Permite el micrófono para dictar (o usa el 🎤 del teclado).':e.error==='no-speech'?'No te escuché. Intenta otra vez.':'No se pudo dictar. Usa el 🎤 del teclado.',4000)};
+  r.onend=()=>{rec=null;btn.classList.remove('rec');btn.textContent=orig;if(texto.trim())alTerminar(texto.trim(),true)};
+  try{r.start()}catch(e){rec=null;btn.classList.remove('rec');btn.textContent=orig}
+}
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mic],[data-lugar]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.hasAttribute('data-lugar')){escuchar(b,(t,fin)=>{const m=t.match(/^(.+?)\s+(?:en|dentro de|adentro de|arriba de|abajo de|debajo de|junto a|atrás de|detrás de)\s+(.+)$/i);
+      if(m){$('#lCosa').value=cap(m[1]);$('#lDonde').value=t.slice(m[1].length).trim()}else $('#lCosa').value=cap(t);
+      if(fin){if(m)$('#addLugar').click();else{toast('¿Dónde lo dejaste? Escríbelo o díctalo otra vez',3500);$('#lDonde').focus()}}});return}
+  const inp=b.parentElement.querySelector('input');if(!inp)return;
+  escuchar(b,(t,fin)=>{inp.value=cap(t);inp.dispatchEvent(new Event('input',{bubbles:true}));
+    if(fin&&b.dataset.enviar){const s=b.dataset.enviar==='add'?b.parentElement.querySelector('[data-add]'):$(b.dataset.enviar);s&&s.click()}});
+},true);
 
 /* ================= AJUSTES ================= */
 function notifEstado(){const t=$('#notifTxt');
