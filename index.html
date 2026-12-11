@@ -70,6 +70,13 @@ button.mic{padding:10px 12px;font-size:18px;flex:none}
 button.mic.rec{background:var(--bad);color:#fff;animation:lat 1s infinite}
 @keyframes lat{50%{opacity:.55}}
 .dictar{width:100%;margin-bottom:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chips button{padding:6px 12px;min-height:34px;font-size:14px;background:var(--bg);color:var(--mute);border:1px solid var(--line)}
+.chips button.on{background:var(--pri2);color:var(--pri);border-color:var(--pri)}
+.grupo{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:16px 2px 6px}
+.grupo.atr{color:var(--bad)}
+.hora{font-variant-numeric:tabular-nums;font-weight:800;color:var(--pri);font-size:14px;min-width:44px}
+li.vencida .hora{color:var(--bad)}
 details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:10px}
 .empty{color:var(--mute);font-size:14px;padding:6px 0}
 .meta{font-size:12px;color:var(--mute)}
@@ -92,8 +99,21 @@ nav button.on{color:var(--pri)}
 </header>
 
 <main>
+<!-- HOY: PENDIENTES -->
+<section id="t-hoy">
+  <h2>Pendientes</h2>
+  <p class="sub" id="hoyResumen">Saca de tu cabeza todo lo que tengas que hacer.</p>
+  <div class="card">
+    <div class="row"><input class="grow" id="pTexto" placeholder="Ej. mañana a las 5 llamar al proveedor"><button class="mic" data-mic data-enviar="#addPend" aria-label="Dictar">🎤</button><button class="pri" id="addPend">+</button></div>
+    <div class="chips" id="pChips"><button data-f="hoy">Hoy</button><button data-f="manana">Mañana</button><button data-f="otro">Otro día</button><button data-f="">Sin fecha</button></div>
+    <div class="grid2" style="margin:0"><input type="date" id="pFecha" style="display:none"><input type="time" id="pHora" aria-label="Hora (opcional)"></div>
+    <p class="hint">Puedes decirlo todo junto: <i>“el lunes a las 10 cita en el banco”</i> o <i>“hacer la declaración del SAT”</i>. La hora es opcional.</p>
+  </div>
+  <div id="pendLista"></div>
+</section>
+
 <!-- SALIR A TIEMPO -->
-<section id="t-salir" class="on">
+<section id="t-salir">
   <h2>Salir a tiempo</h2>
   <p class="sub">Dime a qué hora tienes que llegar y yo calculo a qué hora arreglarte y salir.</p>
   <div id="hero"></div>
@@ -187,7 +207,8 @@ nav button.on{color:var(--pri)}
 </main>
 
 <nav id="tabs">
-  <button data-t="salir" class="on"><span class="i">⏰</span>Salir</button>
+  <button data-t="hoy" class="on"><span class="i">📋</span>Hoy</button>
+  <button data-t="salir"><span class="i">⏰</span>Salir</button>
   <button data-t="olvidar"><span class="i">🎒</span>No olvidar</button>
   <button data-t="enfoque"><span class="i">🎯</span>Enfoque</button>
   <button data-t="orden"><span class="i">🧹</span>Orden</button>
@@ -223,7 +244,7 @@ const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'
 const MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 
 function defaults(){return{
-  tab:'salir',
+  tab:'hoy',pendientes:[],
   salidas:[],extra:true,avisados:{},
   listas:[
     {id:uid(),nombre:'Siempre, antes de salir',items:['Llaves','Cartera','Celular','Cargador','Lentes'].map(t=>({t,ok:false}))},
@@ -454,6 +475,68 @@ $('#lDonde').onkeydown=e=>{if(e.key==='Enter')$('#addLugar').click()};
 $('#lBuscar').oninput=renderLugares;
 $('#lugares').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.lx){S.lugares=S.lugares.filter(x=>x.id!==b.dataset.lx);save();renderLugares()}};
 
+/* ================= PENDIENTES ================= */
+const masDias=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+let pModo='hoy';
+function setModo(m){pModo=m;document.querySelectorAll('#pChips button').forEach(b=>b.classList.toggle('on',b.dataset.f===m));$('#pFecha').style.display=m==='otro'?'block':'none';if(m==='otro'&&!$('#pFecha').value)$('#pFecha').value=masDias(2)}
+$('#pChips').onclick=e=>{const b=e.target.closest('button');if(b)setModo(b.dataset.f)};
+const NUM={una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12};
+function interpretar(txt){
+  let t=' '+txt.trim()+' ',fecha=null,hora=null;
+  // hora
+  const rx=/\s(?:a\s+)?(?:las|la)\s+(\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?:(?::|\.)(\d{2})|\s+y\s+(media|cuarto|\d{1,2}))?(?:\s*(de la mañana|de la tarde|de la noche|del día|am|pm|a\.\s?m\.|p\.\s?m\.))?(?=\s)/i;
+  let m=t.match(rx);
+  if(m){let h=NUM[m[1].toLowerCase()]||+m[1],mi=m[2]?+m[2]:m[3]==='media'?30:m[3]==='cuarto'?15:m[3]?+m[3]:0;const per=(m[4]||'').toLowerCase();
+    if(/tarde|noche|p/.test(per)&&h<12)h+=12;else if(!per&&h>=1&&h<=7)h+=12;if(/mañana|^a/.test(per)&&h===12)h=0;
+    if(h<24&&mi<60){hora=pad(h)+':'+pad(mi);t=t.replace(m[0],' ')}}
+  else if(/\s(al\s+)?mediod[ií]a\s/i.test(t)){hora='12:00';t=t.replace(/\s(al\s+)?mediod[ií]a\s/i,' ')}
+  // fecha
+  const dias=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  if(/\spasado\s+mañana\s/i.test(t)){fecha=masDias(2);t=t.replace(/\spasado\s+mañana\s/i,' ')}
+  else if(/\s(para\s+)?mañana\s/i.test(t)){fecha=masDias(1);t=t.replace(/\s(para\s+)?mañana\s/i,' ')}
+  else if(/\s(para\s+)?hoy\s/i.test(t)){fecha=hoy();t=t.replace(/\s(para\s+)?hoy\s/i,' ')}
+  else{const dm=t.match(/\s(?:el\s+|este\s+|para\s+el\s+)?(domingo|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado)\s/i);
+    if(dm){const k=dm[1].toLowerCase().replace('mie','mié').replace('sab','sáb');const w=dias.indexOf(k);let n=(w-new Date().getDay()+7)%7;if(n===0)n=7;fecha=masDias(n);t=t.replace(dm[0],' ')}
+    else{const dn=t.match(/\s(?:el\s+)?(?:d[ií]a\s+)?(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\s/i);
+      if(dn){const ms=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'].indexOf(dn[2].toLowerCase());const d=new Date();let y=d.getFullYear();const c=new Date(y,ms,+dn[1]);if(c<new Date(d.getFullYear(),d.getMonth(),d.getDate()))y++;fecha=ymd(new Date(y,ms,+dn[1]));t=t.replace(dn[0],' ')}}}
+  t=t.replace(/\s+/g,' ').trim().replace(/^(que\s+|tengo\s+que\s+|recuérdame\s+|recordarme\s+|anota\s+)/i,'').replace(/[,.]\s*$/,'');
+  return{texto:cap(t||txt.trim()),fecha,hora}}
+$('#addPend').onclick=()=>{const raw=$('#pTexto').value.trim();if(!raw)return;const r=interpretar(raw);
+  let fecha=r.fecha??(pModo==='hoy'?hoy():pModo==='manana'?masDias(1):pModo==='otro'?($('#pFecha').value||''):'');
+  const hora=r.hora||$('#pHora').value||'';if(hora&&!fecha)fecha=hoy();
+  S.pendientes.push({id:uid(),t:r.texto,fecha,hora,ok:false});save();
+  $('#pTexto').value='';$('#pHora').value='';renderPend();
+  toast('Anotado: '+r.texto+' · '+(fecha?fechaCorta(new Date(fecha+'T12:00')):'sin fecha')+(hora?' a las '+hora:''),3500)};
+$('#pTexto').onkeydown=e=>{if(e.key==='Enter')$('#addPend').click()};
+function fila(p){const h=hoy(),venc=!p.ok&&((p.fecha&&p.fecha<h)||(p.fecha===h&&p.hora&&new Date(p.fecha+'T'+p.hora)<Date.now()));
+  return `<li class="${p.ok?'done':''} ${venc?'vencida':''}" data-p="${p.id}"><input type="checkbox" data-pok ${p.ok?'checked':''} aria-label="Hecho">${p.hora?`<span class="hora">${p.hora}</span>`:''}<span class="t" data-pedit>${esc(p.t)}</span>
+   ${p.ok?'':`${p.hora&&p.fecha?'<button class="ghost" data-pcal title="Al calendario">📅</button>':''}${p.fecha===h||venc?'<button class="ghost" data-pfoco title="Hacerlo ahora">🎯</button>':''}${(!p.fecha||p.fecha<=h)?'<button class="ghost sm" data-pman title="Pasar a mañana">mañana ›</button>':''}`}<button class="ghost" data-pdel aria-label="Borrar">✕</button></li>`}
+function renderPend(){const h=hoy(),L=S.pendientes,ord=(a,b)=>(a.fecha||'9').localeCompare(b.fecha||'9')||(a.hora||'99').localeCompare(b.hora||'99');
+  const atr=L.filter(p=>!p.ok&&p.fecha&&p.fecha<h).sort(ord);
+  const hy=L.filter(p=>p.fecha===h).sort((a,b)=>(a.ok-b.ok)||ord(a,b));
+  const prox=L.filter(p=>!p.ok&&p.fecha>h).sort(ord);
+  const sin=L.filter(p=>!p.ok&&!p.fecha);
+  let html='';
+  if(atr.length)html+=`<div class="grupo atr">⚠️ Atrasados</div><div class="card"><ul class="items">${atr.map(fila).join('')}</ul></div>`;
+  html+=`<div class="grupo">Hoy · ${DIAS[new Date().getDay()]}</div><div class="card"><ul class="items">${hy.map(fila).join('')||'<li class="empty">Nada para hoy todavía.</li>'}</ul></div>`;
+  if(prox.length){let ult='';html+='<div class="grupo">Próximos días</div><div class="card"><ul class="items">';prox.forEach(p=>{if(p.fecha!==ult){ult=p.fecha;html+=`<li class="meta" style="padding:10px 0 2px;border:0;font-weight:700">${fechaCorta(new Date(p.fecha+'T12:00'))}</li>`}html+=fila(p)});html+='</ul></div>'}
+  if(sin.length)html+=`<div class="grupo">Sin fecha</div><div class="card"><ul class="items">${sin.map(fila).join('')}</ul></div>`;
+  $('#pendLista').innerHTML=html;
+  const n=hy.filter(p=>!p.ok).length,d=hy.filter(p=>p.ok).length;
+  $('#hoyResumen').textContent=n||d||atr.length?`Hoy: ${n} pendiente${n===1?'':'s'}${d?` · ${d} hecho${d===1?'':'s'} 💪`:''}${atr.length?` · ${atr.length} atrasado${atr.length===1?'':'s'}`:''}`:'Saca de tu cabeza todo lo que tengas que hacer.'}
+$('#pendLista').addEventListener('click',e=>{const li=e.target.closest('[data-p]');if(!li)return;const p=S.pendientes.find(x=>x.id===li.dataset.p);if(!p)return;const t=e.target;
+  if(t.hasAttribute('data-pok')){p.ok=!p.ok;p.okAt=Date.now();if(p.ok)toast('¡Una menos! 💪',2000)}
+  else if(t.closest('[data-pdel]'))S.pendientes=S.pendientes.filter(x=>x!==p);
+  else if(t.closest('[data-pman]')){p.fecha=masDias(1);toast('Pasado a mañana',2000)}
+  else if(t.closest('[data-pfoco]')){if(S.ahora&&S.ahora!==p.t)S.despues.unshift({id:uid(),t:S.ahora});S.ahora=p.t;save();renderEnfoque();irA('enfoque');return}
+  else if(t.closest('[data-pcal]')){const ini=new Date(p.fecha+'T'+p.hora);
+    descargar(ics(['BEGIN:VEVENT','UID:'+p.id+'@brujula','DTSTAMP:'+icsT(new Date()),'DTSTART:'+icsT(ini),'DTEND:'+icsT(new Date(ini.getTime()+30*60000)),'SUMMARY:'+icsEsc(p.t),...alarma(10,'En 10 minutos: '+p.t),...alarma(0,p.t),'END:VEVENT']),'pendiente.ics','text/calendar');return}
+  else if(t.hasAttribute('data-pedit')){const v=prompt('Editar:',p.t);if(v===null)return;const r=interpretar(v);p.t=r.texto;if(r.fecha)p.fecha=r.fecha;if(r.hora)p.hora=r.hora}
+  else return;save();renderPend()});
+function alertasPend(){const now=Date.now(),h=hoy();S.pendientes.forEach(p=>{if(p.ok||p.fecha!==h||!p.hora)return;const t=new Date(p.fecha+'T'+p.hora).getTime();
+  if(now>=t-10*60000&&now<t-5*60000)unaVez(p.id+'-10','⏳ En 10 minutos',p.t);if(now>=t&&now<t+5*60000)unaVez(p.id+'-0','📋 Es hora',p.t)})}
+(function(){const lim=masDias(-14);S.pendientes=S.pendientes.filter(p=>!(p.ok&&(p.fecha||'0')<lim&&(p.okAt||0)<Date.now()-14*864e5))})();
+
 /* ================= DICTADO POR VOZ ================= */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null;
@@ -492,13 +575,13 @@ $('#importar').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{con
   catch(err){toast('Ese archivo no es un respaldo de Brújula',3000)}e.target.value=''};
 
 /* ================= GENERAL ================= */
-function renderTodo(){renderSalidas();renderListas();renderEnfoque();renderOrden();irA(S.tab||'salir',false)}
+function renderTodo(){renderPend();renderSalidas();renderListas();renderEnfoque();renderOrden();irA(S.tab||'hoy',false)}
 function tickReloj(){const d=new Date();$('#hora').textContent=hm(d);$('#fechaTxt').textContent=DIAS[d.getDay()]+' '+d.getDate()+' '+MESES[d.getMonth()]}
 $('#sFecha').value=hoy();
-renderTodo();preview();tickReloj();
+setModo('hoy');renderTodo();preview();tickReloj();
 let ultimoMin=-1;
-setInterval(()=>{tickReloj();tickPomo();tickRut();renderPomo();alertasSalidas();alertasFin();
-  const m=new Date().getMinutes();if(m!==ultimoMin||S.salidas.length){renderHero()}if(m!==ultimoMin){ultimoMin=m;renderFin()}},1000);
+setInterval(()=>{tickReloj();tickPomo();tickRut();renderPomo();alertasSalidas();alertasFin();alertasPend();
+  const m=new Date().getMinutes();if(m!==ultimoMin||S.salidas.length){renderHero()}if(m!==ultimoMin){ultimoMin=m;renderFin();renderPend()}},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tickPomo();tickRut();renderTodo()}});
 </script>
 </body>
